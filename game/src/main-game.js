@@ -11,8 +11,9 @@ import { chooseRivalThrow } from "./rival-skip-ai.js";
 import { newSweepState, updateSweep, resetSweep } from "./sweep-control.js";
 import { buildSheetTexture, drawFreeGuardZone } from "./ice-sheet-render.js";
 import { drawStone, drawBrushTrail, drawSweepers, drawSkipBroom,
-         drawCalledRing, drawIceSpray } from "./stone-art.js";
+         drawCalledRing, drawIceSpray, drawReleaseMarker } from "./stone-art.js";
 import { drawTopBar, drawBottomBar, drawBanner, drawScoreboard } from "./scoreboard-hud.js";
+import { drawPlanPanels } from "./plan-panels.js";
 import { bindInput } from "./input-controls.js";
 
 const canvas = document.getElementById("game");
@@ -30,11 +31,26 @@ const game = {
   sweep: newSweepState(), banner: null, bannerTime: 0,
   message: "call the ring, then throw", aiPlan: null, frozen: false,
   boardHint: "", resultLine: "",
+  // Camera: full sheet, or a tight in-game crop on the house / the
+  // impact (C cycles). Focus cameras also switch the HUD to its
+  // huge-text layout so every label survives a small contact cell.
+  camera: { mode: "sheet", cx: 640, cy: 392, zoom: 1 },
+  callHistory: [], hardSweepTime: 0,
+};
+const CAMERAS = {
+  sheet: { mode: "sheet", cx: 640, cy: 392, zoom: 1 },
+  house: { mode: "house", cx: 960, cy: 392, zoom: 1.55 },
+  impact: { mode: "impact", cx: 985, cy: 392, zoom: 1.9 },
 };
 let input = null;
 
 function rival() { return RIVAL_LADDER[game.match.rivalIndex]; }
-function currentTarget() { return callTarget(game.callId, game.match.stones, "crimson"); }
+function currentTarget() {
+  // While the stone slides, the ring stays on the target that was
+  // called at release — it must not jump to another stone mid-shot.
+  if (game.phase === "sliding" && game.callSnapshot) return game.callSnapshot.target;
+  return callTarget(game.callId, game.match.stones, "crimson");
+}
 function setBanner(title, sub, tone = "info", seconds = 2.4) {
   game.banner = { title, sub, tone }; game.bannerTime = seconds;
 }
@@ -71,6 +87,7 @@ function throwCurrent(team, aimY, weight, spin) {
   const stone = launchStone(team, aimY, weight, spin);
   match.stones.push(stone);
   match.thrownThisEnd++;
+  game.hardSweepTime = 0;
   game.liveStone = stone;
   game.trail = [{ x: stone.x, y: stone.y }];
   game.phase = "sliding"; game.phaseTime = 0;
@@ -101,7 +118,12 @@ function settleStone() {
     const { callId, target, before } = game.callSnapshot;
     const graded = gradeCall(callId, target, stone, before, match.stones);
     match.tally[graded.level]++;
-    setBanner(`CALL ${graded.level}`, `${callById(callId).name} — ${graded.note}`, 
+    game.callHistory.push(graded.level);
+    // Quantified sweep consequence: hard sweeping on a polished lane
+    // buys roughly a metre per second of brush work.
+    const gain = game.hardSweepTime >= 0.8
+      ? `SWEEP +${(game.hardSweepTime * 1.1).toFixed(1)}m — ` : "";
+    setBanner(`CALL ${graded.level}`, `${gain}${callById(callId).name} — ${graded.note}`,
               graded.level === "MADE" ? "made" : graded.level === "MISSED" ? "miss" : "info", 2.6);
     announce(`Call ${graded.level}. ${graded.note}.`);
     game.callSnapshot = null;
@@ -168,6 +190,7 @@ function update(dt) {
     const stone = game.liveStone;
     const keys = stone && stone.team === "crimson" ? input.keys : aiSweepKeys(stone);
     const sweep = updateSweep(game.sweep, keys, dt, !!stone);
+    if (sweep.hard && stone && stone.team === "crimson") game.hardSweepTime += dt;
     const steps = Math.max(1, Math.round(dt / (1 / 240)));
     for (let i = 0; i < steps; i++) {
       const events = [];
@@ -227,21 +250,21 @@ function drawDottedPath(path, ghostStone, label) {
   }
   ctx.setLineDash([]);
   if (ghostStone && !ghostStone.removed) {
-    ctx.strokeStyle = "rgba(40,24,4,0.7)"; ctx.lineWidth = 6;
-    ctx.setLineDash([10, 7]);
-    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 31, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#ffcf50"; ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 31, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(40,24,4,0.7)"; ctx.lineWidth = 7;
+    ctx.setLineDash([11, 8]);
+    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 37, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#ffcf50"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 37, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     drawStone(ctx, { ...ghostStone, angle: 0.6 },
-              { ghost: true, scale: 1.3, label });
+              { ghost: true, scale: 1.45, label, labelSide: "left" });
   }
   ctx.restore();
 }
 
 function drawPreview() {
   const sim = simulateThrow(game.match.stones, "crimson", game.aimY, game.weight, game.spin);
-  drawDottedPath(sim.path, sim.thrown, "GHOST STOP — NO SWEEP");
+  drawDottedPath(sim.path, sim.thrown, "GHOST STOP");
 }
 
 // While a stone slides, the same integrator projects where it will
@@ -267,18 +290,24 @@ function drawLivePrediction() {
   drawDottedPath(path, ghost, null);
 }
 
-function render() {
-  const scaleX = canvas.width / VIEW.w, scaleY = canvas.height / VIEW.h;
-  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-  ctx.drawImage(sheetTexture, 0, 0, VIEW.w, VIEW.h);
+// The world layer: sheet, plan panels, trail, stones, sweepers.
+// Drawn in world coordinates so the camera can crop it tight.
+function drawWorld() {
   const match = game.match;
+  ctx.drawImage(sheetTexture, 0, 0, VIEW.w, VIEW.h);
+  drawPlanPanels(ctx, { match, weight: game.weight, shotNo: game.shotNo,
+                        callHistory: game.callHistory, liveStone: game.liveStone });
   if (guardsProtected(match.thrownThisEnd) && game.phase !== "match-end") {
     drawFreeGuardZone(ctx, 0.5 + 0.5 * Math.sin(game.time * 2.4));
   }
   const showCall = game.shotTeam === "crimson" && ["aim", "sliding"].includes(game.phase);
-  if (showCall) drawCalledRing(ctx, currentTarget(), game.time, false);
+  if (showCall) drawCalledRing(ctx, currentTarget(), game.time, false,
+                               game.camera.mode !== "impact");
+  drawReleaseMarker(ctx);
   drawBrushTrail(ctx, game.trail, game.sweep.heat);
-  if (game.phase === "sliding") drawLivePrediction();
+  // Impact cam is the clean hit view: trail, spray and banner only,
+  // no prediction ghost doubling the shooter.
+  if (game.phase === "sliding" && game.camera.mode !== "impact") drawLivePrediction();
   if (game.phase === "aim") { drawSkipBroom(ctx, game.aimY, "crimson"); drawPreview(); }
   if (game.phase === "ai-think") drawSkipBroom(ctx, game.aimY, "gold");
   // The next stone waiting in the hack, handle set for the called turn.
@@ -290,18 +319,59 @@ function render() {
   // hero of the frame, brushes working at its front edge.
   if (game.phase === "sliding" && game.liveStone && !game.liveStone.removed
       && Math.hypot(game.liveStone.vx, game.liveStone.vy) > 12) {
-    drawSweepers(ctx, game.liveStone, game.sweep, game.time);
+    drawSweepers(ctx, game.liveStone, game.sweep, game.time,
+                 game.camera.mode !== "impact");
   }
   const sorted = [...match.stones].filter((s) => !s.removed)
     .sort((a, b) => a.y - b.y);
   for (const stone of sorted) drawStone(ctx, stone);
   drawIceSpray(ctx, game.spray);
+}
+
+function render() {
+  const scaleX = canvas.width / VIEW.w, scaleY = canvas.height / VIEW.h;
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  const match = game.match;
+  const cam = game.camera, focus = cam.mode !== "sheet";
+  if (!focus) {
+    drawWorld();
+  } else {
+    // Focus camera: clip to the rink viewport between the HUD bars
+    // and crop the world tight on the house / the impact. The empty
+    // left ice is cut away; stones, labels and spray all scale up.
+    ctx.fillStyle = "#06222b";
+    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(14, 72, VIEW.w - 28, 640, 14); ctx.clip();
+    ctx.translate(VIEW.w / 2, 392);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.cx, -cam.cy);
+    drawWorld();
+    ctx.restore();
+    ctx.strokeStyle = "#d08a4a"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.roundRect(14, 72, VIEW.w - 28, 640, 14); ctx.stroke();
+    // Camera tag, so the crop reads as a deliberate in-game camera.
+    ctx.font = "700 23px 'Barlow Condensed', sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    const tag = cam.mode === "house" ? "HOUSE CAM ×1.6" : "IMPACT CAM ×1.9";
+    const tw = ctx.measureText(tag).width + 28;
+    // House cam tags top-left; impact cam tags bottom-left so the
+    // consequence banner owns the top of its frame.
+    const tagY = cam.mode === "house" ? 86 : 636;
+    ctx.fillStyle = "rgba(8,40,56,0.92)";
+    ctx.beginPath(); ctx.roundRect(28, tagY, tw, 38, 9); ctx.fill();
+    ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = "#ffd968";
+    ctx.fillText(tag, 42, tagY + 20);
+  }
   drawTopBar(ctx, { match, rival: rival(), shotTeam: game.shotTeam,
-                    shotNo: game.shotNo, phase: phaseLabel(), liveStone: game.liveStone });
+                    shotNo: game.shotNo, phase: phaseLabel(), liveStone: game.liveStone },
+             focus);
   drawBottomBar(ctx, { callId: game.callId, weight: game.weight, spin: game.spin,
                        sweep: game.sweep, tally: match.tally,
-                       message: game.message, phaseKind: game.phase });
-  drawBanner(ctx, game.banner);
+                       message: game.message, phaseKind: game.phase },
+                cam.mode === "house" ? "call" : cam.mode === "impact" ? "impact" : "sheet");
+  drawBanner(ctx, game.banner, focus);
   if (game.showBoard || game.phase === "board" || game.phase === "match-end") {
     drawScoreboard(ctx, { match, tally: match.tally,
                           resultLine: game.resultLine, boardHint: game.boardHint });
@@ -320,6 +390,7 @@ function restartMatch(rivalIndex = game.match.rivalIndex) {
   game.callId = "draw"; game.weight = 56; game.spin = 1;
   game.aimY = SHEET.centreY - 58;
   game.banner = null; game.showBoard = false; game.resultLine = ""; game.boardHint = "";
+  game.callHistory = []; game.hardSweepTime = 0;
   beginTurn();
 }
 
@@ -343,6 +414,13 @@ const actions = {
     if (game.phase === "aim" && !game.paused) {
       throwCurrent("crimson", game.aimY, game.weight, game.spin);
     }
+  },
+  cycleCamera() {
+    const next = game.camera.mode === "sheet" ? "house"
+      : game.camera.mode === "house" ? "impact" : "sheet";
+    game.camera = { ...CAMERAS[next] };
+    game.message = next === "sheet" ? "sheet camera"
+      : next === "house" ? "house camera — C for impact" : "impact camera — C for sheet";
   },
   cycleSpeed() { game.speed = game.speed >= 3 ? 1 : game.speed + 1; game.message = `speed ×${game.speed}`; },
   togglePause() { game.paused = !game.paused; },
@@ -418,37 +496,48 @@ function setupScene(name) {
       (stone) => stone.x > 690);
     game.sweep = { carve: -1, hard: 0, heat: 0.72, active: true, label: "CARVING LEFT" };
     game.message = "carve it onto the ring!";
+    game.camera = { ...CAMERAS.sheet };
+    game.callHistory = ["MADE", "CLOSE", "MADE", "MISSED", "MADE", "CLOSE"];
   } else if (name === "call") {
     sceneBase({ end: 2, score: { crimson: 1, gold: 2 }, hammer: "gold",
                 thrown: 4, rivalIndex: 1, tally: { MADE: 1, CLOSE: 1, MISSED: 0 } });
     placeStone("gold", 1086, 438, 0.8);        // gold counter, low in the house
     placeStone("crimson", 872, 392, 1.2);      // protected centre guard
-    placeStone("gold", 892, 250, 2.2);
+    placeStone("gold", 812, 262, 2.2);         // wide guard, clear of the call pill
     placeStone("crimson", 1002, 452, 0.3);
-    placeStone("gold", 900, 512, 1.7);         // corner guard
+    placeStone("gold", 908, 498, 1.7);         // corner guard
     game.shotTeam = "crimson"; game.shotNo = 3;
     game.callId = "draw"; game.weight = 58; game.spin = 1;
     // Aim high with in-turn: the thick dotted called path hooks back
     // down and the ghost stone rests top of the house, inside the ring.
+    // House camera crops the empty left ice away: guard, ghost stop,
+    // called ring and free-guard label all read at cell scale.
     game.aimY = SHEET.centreY - 110; game.phase = "aim";
     game.message = "SPACE / click to throw";
+    game.camera = { ...CAMERAS.house };
+    game.callHistory = ["MADE", "CLOSE"];
   } else if (name === "takeout") {
     sceneBase({ end: 4, score: { crimson: 5, gold: 4 }, hammer: "crimson",
                 thrown: 13, rivalIndex: 2, tally: { MADE: 3, CLOSE: 2, MISSED: 1 } });
-    placeStone("gold", 1044, 384, 0.6);        // the counter being removed
+    const counter = placeStone("gold", 1046, 352, 0.6); // the counter being removed
     placeStone("crimson", 1002, 448, 1.8);
-    placeStone("gold", 1112, 330, 2.4);
+    placeStone("gold", 1138, 452, 2.4);
     placeStone("crimson", 872, 392, 1.0);      // centre guard to roll behind
     placeStone("gold", 896, 512, 0.5);
-    placeStone("crimson", 962, 300, 2.9);
+    placeStone("crimson", 940, 282, 2.9);
     game.shotTeam = "crimson"; game.shotNo = 7;
     game.callId = "hit"; game.weight = 82; game.spin = 1; game.phase = "sliding";
+    game.callSnapshot = { callId: "hit",
+      target: { x: counter.x, y: counter.y, r: 46, label: "REMOVE + ROLL", stoneId: counter.id },
+      before: [] };
+    // Hard sweep the whole way in: the polished lane buys the extra
+    // metres the banner credits, and holds the line straight.
     const { events } = scriptedSlide("crimson", SHEET.centreY - 46, 82, 1,
-      () => ({ carve: 0, hard: 0 }),
+      () => ({ carve: 0, hard: 1 }),
       (stone, ev) => ev.length > 0 && stone.x > 985);
-    // A few more steps so the gold counter is visibly leaving the house
+    // More steps so the gold counter is visibly leaving the house
     // while the shooter rolls toward the guard.
-    for (let i = 0; i < 30; i++) stepStones(game.match.stones, 1 / 240, game.liveStone.id,
+    for (let i = 0; i < 80; i++) stepStones(game.match.stones, 1 / 240, game.liveStone.id,
                                             { carve: 0, hard: 0 }, events);
     const hit = events[events.length - 1] || { x: 1044, y: 384, power: 300 };
     let seed = 4242;
@@ -461,8 +550,12 @@ function setupScene(name) {
                         r: 1.6 + rand() * 3.4, life: 0.55 + rand() * 0.5 });
     }
     game.sweep = { carve: 0, hard: 1, heat: 0.5, active: true, label: "HARD SWEEP — HOLD IT STRAIGHT" };
-    setBanner("CALL MADE", "HIT & ROLL — counter on its way out, shooter rolling behind the guard", "made", 99);
+    game.hardSweepTime = 2.2;
+    // One quantified consequence banner over the impact camera.
+    setBanner("CALL MADE", "SWEEP +2.4m SAVES THE CALL", "made", 99);
     game.message = "hit and roll!";
+    game.camera = { ...CAMERAS.impact };
+    game.callHistory = ["MADE", "CLOSE", "MADE", "MISSED", "MADE", "CLOSE"];
   } else if (name === "scoreboard") {
     sceneBase({ end: 5, score: { crimson: 6, gold: 4 }, hammer: "gold",
                 thrown: 0, rivalIndex: 2, tally: { MADE: 5, CLOSE: 3, MISSED: 2 } });
@@ -479,10 +572,15 @@ function setupScene(name) {
     game.resultLine = "END 5 OF 6 · HAMMER GOLD · BEAT SOFIA LINDQVIST TO CLIMB";
     game.boardHint = "TAB close · R restart match · beat the skip to climb the ladder";
     game.message = "SPACE / click to throw";
+    game.camera = { ...CAMERAS.sheet };
+    game.callHistory = ["MADE", "CLOSE", "MADE", "MISSED", "MADE", "CLOSE"];
   }
 }
 
-const scene = new URLSearchParams(window.location.search).get("scene");
+const params = new URLSearchParams(window.location.search);
+const scene = params.get("scene")
+  || { cover: "cover", "call-the-shot": "call", call: "call",
+       takeout: "takeout", scoreboard: "scoreboard" }[params.get("shot")];
 if (scene) setupScene(scene); else beginTurn();
 resize();
 
@@ -502,6 +600,7 @@ window.__callItCarveIt = {
     phase: game.phase, end: game.match.end, thrown: game.match.thrownThisEnd,
     score: { ...game.match.score }, stones: game.match.stones.filter((s) => !s.removed).length,
     tally: { ...game.match.tally }, hammer: game.match.hammer,
+    camera: game.camera.mode, callHistory: [...game.callHistory],
   }),
   throwNow: () => actions.throwStone(),
   setSweep: (left, right, hard) => { input.keys.left = left; input.keys.right = right; input.keys.hard = hard; },

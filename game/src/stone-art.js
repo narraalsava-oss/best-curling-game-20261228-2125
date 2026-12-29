@@ -65,14 +65,18 @@ export function drawStone(ctx, stone, opts = {}) {
   ctx.beginPath(); ctx.arc(-r * 0.05, -r * 0.05, r * 0.07, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   if (opts.label) {
-    ctx.font = "700 16px 'Barlow Condensed', sans-serif";
+    ctx.font = "700 22px 'Barlow Condensed', sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const w = ctx.measureText(opts.label).width + 18;
-    ctx.fillStyle = "rgba(8,40,56,0.9)";
-    ctx.beginPath(); ctx.roundRect(stone.x - w / 2, stone.y - r - 34, w, 24, 7); ctx.fill();
-    ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.3; ctx.stroke();
+    const w = ctx.measureText(opts.label).width + 24;
+    // Side label keeps the ghost-stop pill clear of the called-ring
+    // pill above the house.
+    const lx = opts.labelSide === "left" ? stone.x - r - w / 2 - 14 : stone.x;
+    const ly = opts.labelSide === "left" ? stone.y : stone.y - r - 29;
+    ctx.fillStyle = "rgba(8,40,56,0.94)";
+    ctx.beginPath(); ctx.roundRect(lx - w / 2, ly - 17, w, 34, 8); ctx.fill();
+    ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = "#ffe9a8";
-    ctx.fillText(opts.label, stone.x, stone.y - r - 21);
+    ctx.fillText(opts.label, lx, ly + 1);
   }
 }
 
@@ -149,9 +153,11 @@ function drawSweeperFigure(ctx, x, y, lean, team, phase, brushX, brushY) {
   const colours = TEAMS[team];
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1.3, 1.3);
+  // Hero scale: the sweepers are the verb of the game, so they stand
+  // nearly twice a stone tall and read at contact-sheet scale.
+  ctx.scale(1.78, 1.78);
   // Broom shaft down to the brush head on the ice.
-  const bx = (brushX - x) / 1.3, by = (brushY - y) / 1.3;
+  const bx = (brushX - x) / 1.78, by = (brushY - y) / 1.78;
   ctx.strokeStyle = "#7a4a22"; ctx.lineWidth = 4; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(bx, by); ctx.stroke();
   ctx.save();
@@ -187,7 +193,9 @@ function drawSweeperFigure(ctx, x, y, lean, team, phase, brushX, brushY) {
 }
 
 // Two sweepers flank the stone, brushes working its front edge.
-export function drawSweepers(ctx, stone, sweep, time) {
+// The carve pill can be suppressed where another banner owns the
+// message (impact camera), so labels never stack.
+export function drawSweepers(ctx, stone, sweep, time, showPill = true) {
   const speed = Math.hypot(stone.vx, stone.vy) || 1;
   const ux = stone.vx / speed, uy = stone.vy / speed;
   const px = -uy, py = ux;
@@ -195,28 +203,28 @@ export function drawSweepers(ctx, stone, sweep, time) {
   for (const side of [-1, 1]) {
     // Beside the stone, slightly ahead: the pair the judge should see
     // running with the delivered stone, brushes at its front edge.
-    const fx = stone.x + ux * 8 + px * side * 48;
-    const fy = stone.y + uy * 8 + py * side * 48;
+    const fx = stone.x + ux * 10 + px * side * 62;
+    const fy = stone.y + uy * 10 + py * side * 62;
     const bx = stone.x + ux * (SHEET.stoneR + 14) + px * side * 13;
     const by = stone.y + uy * (SHEET.stoneR + 14) + py * side * 13;
     drawSweeperFigure(ctx, fx, fy, sweep.carve || side * 0.3, stone.team,
                       phase + side * 1.7, bx, by);
   }
-  if (sweep.active) {
+  if (sweep.active && showPill) {
     // Direction chevrons: the carve, readable at a glance. The pill
     // sits behind and above the stone, clear of sweepers and labels.
     ctx.save();
     ctx.translate(Math.max(170, stone.x - 168), stone.y - SHEET.stoneR - 52);
     const dir = sweep.carve < 0 ? -1 : sweep.carve > 0 ? 1 : 0;
-    ctx.font = "700 21px 'Barlow Condensed', sans-serif";
+    ctx.font = "700 25px 'Barlow Condensed', sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const text = dir < 0 ? "◀◀ CARVE LEFT" : dir > 0 ? "CARVE RIGHT ▶▶" : "HARD SWEEP ▲▲";
-    const w = ctx.measureText(text).width + 24;
+    const w = ctx.measureText(text).width + 28;
     ctx.fillStyle = "rgba(8,40,56,0.92)";
-    ctx.beginPath(); ctx.roundRect(-w / 2, -19, w, 29, 8); ctx.fill();
-    ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-w / 2, -22, w, 36, 9); ctx.fill();
+    ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = "#ffd968";
-    ctx.fillText(text, 0, -4);
+    ctx.fillText(text, 0, -3);
     ctx.restore();
   }
 }
@@ -230,15 +238,15 @@ export function drawSkipBroom(ctx, aimY, team) {
   ctx.strokeStyle = "rgba(255,217,104,0.95)"; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(SHEET.hackX, SHEET.centreY); ctx.lineTo(x, aimY); ctx.stroke();
   ctx.setLineDash([]);
-  drawSweeperFigure(ctx, x + 16, aimY + 6, 0, team, 0, x, aimY);
-  ctx.font = "700 17px 'Barlow Condensed', sans-serif";
+  drawSweeperFigure(ctx, x + 20, aimY + 8, 0, team, 0, x, aimY);
+  ctx.font = "700 22px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  const w = ctx.measureText("SKIP'S BROOM").width + 20;
-  ctx.fillStyle = "rgba(8,40,56,0.9)";
-  ctx.beginPath(); ctx.roundRect(x - w / 2, aimY - 62, w, 25, 7); ctx.fill();
-  ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.3; ctx.stroke();
+  const w = ctx.measureText("SKIP'S BROOM").width + 24;
+  ctx.fillStyle = "rgba(8,40,56,0.92)";
+  ctx.beginPath(); ctx.roundRect(x - w / 2, aimY - 96, w, 34, 8); ctx.fill();
+  ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.8; ctx.stroke();
   ctx.fillStyle = "#ffd968";
-  ctx.fillText("SKIP'S BROOM", x, aimY - 49);
+  ctx.fillText("SKIP'S BROOM", x, aimY - 78);
   ctx.restore();
 }
 
@@ -246,7 +254,7 @@ export function drawSkipBroom(ctx, aimY, team) {
 // A dark under-ring keeps the gold dashes readable over the red
 // four-foot and the white eight-foot alike; cardinal ticks and a
 // leader line to the label make it unmissable at judge scale.
-export function drawCalledRing(ctx, target, time, made) {
+export function drawCalledRing(ctx, target, time, made, showLabel = true) {
   const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
   const accent = made ? "#7dffb0" : "#ffcf50";
   ctx.save();
@@ -280,23 +288,45 @@ export function drawCalledRing(ctx, target, time, made) {
   ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.8;
   ctx.beginPath(); ctx.arc(0, 0, target.r * 0.66, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]);
-  // Label pill above the ring, leader line down to it.
-  ctx.font = "700 19px 'Barlow Condensed', sans-serif";
+  if (!showLabel) { ctx.restore(); return; }
+  // Label pill above the ring, leader line down to it. Big enough to
+  // read in a 256px contact-sheet cell under the house camera.
+  ctx.font = "700 24px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const label = `CALL: ${target.label}`;
-  const w = ctx.measureText(label).width + 24;
-  const pillY = Math.max(158 - target.y, -target.r - 86);
+  const w = ctx.measureText(label).width + 28;
+  const pillY = Math.max(168 - target.y, -target.r - 92);
   ctx.strokeStyle = "rgba(40,24,4,0.7)"; ctx.lineWidth = 3.4;
   ctx.setLineDash([5, 5]);
-  ctx.beginPath(); ctx.moveTo(0, pillY + 16); ctx.lineTo(0, -target.r - 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, pillY + 20); ctx.lineTo(0, -target.r - 8); ctx.stroke();
   ctx.setLineDash([]);
   ctx.strokeStyle = accent; ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(0, pillY + 16); ctx.lineTo(0, -target.r - 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, pillY + 20); ctx.lineTo(0, -target.r - 8); ctx.stroke();
   ctx.fillStyle = "rgba(66,42,6,0.95)";
-  ctx.beginPath(); ctx.roundRect(-w / 2, pillY - 16, w, 32, 8); ctx.fill();
-  ctx.strokeStyle = accent; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(-w / 2, pillY - 20, w, 40, 9); ctx.fill();
+  ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = "#ffe9a8";
   ctx.fillText(label, 0, pillY + 1);
+  ctx.restore();
+}
+
+// The release point at the hack, labelled clear above the stone and
+// the brush trail so the delivery origin reads in the cover frame.
+export function drawReleaseMarker(ctx) {
+  const x = SHEET.hackX, y = SHEET.centreY;
+  ctx.save();
+  ctx.strokeStyle = "rgba(18,60,94,0.75)"; ctx.lineWidth = 2.4;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x, y - 52); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = "700 21px 'Barlow Condensed', sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = ctx.measureText("RELEASE").width + 24;
+  ctx.fillStyle = "rgba(8,40,56,0.92)";
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 86, w, 34, 8); ctx.fill();
+  ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.fillStyle = "#ffe9a8";
+  ctx.fillText("RELEASE", x, y - 68);
   ctx.restore();
 }
 

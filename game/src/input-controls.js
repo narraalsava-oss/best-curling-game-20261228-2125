@@ -1,6 +1,7 @@
 // input-controls.js — keyboard and mouse, translated into game actions.
 // Aim is the skip's broom (mouse), weight is the wheel or up/down, spin
-// is Q/E, the throw is Space or click, and sweeping lives on the arrows.
+// is Q/E, the throw is Space or click, sweeping lives on the arrows,
+// and C cycles the camera: full sheet, house cam, impact cam.
 
 export function bindInput(canvas, view, actions) {
   const keys = { left: false, right: false, hard: false };
@@ -32,6 +33,7 @@ export function bindInput(canvas, view, actions) {
     else if (k >= "1" && k <= "5") actions.chooseCall(Number(k) - 1);
     else if (k === "q" || k === "Q" || k === "a" || k === "A") actions.setSpin(-1);
     else if (k === "e" || k === "E" || k === "d" || k === "D") actions.setSpin(1);
+    else if (k === "c" || k === "C") actions.cycleCamera();
     else if (k === "f" || k === "F") actions.cycleSpeed();
     else if (k === "p" || k === "P") actions.togglePause();
     else if (k === "r" || k === "R") actions.restart();
@@ -50,4 +52,4 @@ export function bindInput(canvas, view, actions) {
 }
 
 export const CONTROLS_LINE =
-  "MOUSE aim · WHEEL weight · Q/E spin · SPACE throw · ←/→ carve · ↓ hard sweep · TAB board · R restart";
+  "MOUSE aim · WHEEL weight · Q/E spin · SPACE throw · ←/→ carve · ↓ hard · C camera · TAB board · R restart";

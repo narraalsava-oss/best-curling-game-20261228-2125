@@ -313,35 +313,39 @@ function paintFbmIce(ctx, rand) {
   }
 }
 
-// Club lettering and crest frozen under the ice, running its length.
+// Club lettering and crest frozen under the ice. Kept small and
+// pushed to the quiet ice — bottom centre-right and a small crest
+// top-centre — so neither collides with the S brush trail, the plan
+// panels on the left ice, or the house.
 function paintUnderIceLettering(ctx) {
   ctx.save();
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = "700 47px 'Cinzel', serif";
-  ctx.fillStyle = "rgba(16,76,108,0.20)";
-  ctx.fillText("MIDNIGHT MOUNTAIN CLUB", 448, 212);
-  ctx.font = "700 40px 'Cinzel', serif";
-  ctx.fillStyle = "rgba(161,31,54,0.17)";
-  ctx.fillText("CALL IT · CARVE IT", 448, 586);
-  // The club crest: peaks and a star inside a ring, upper-left ice.
-  ctx.translate(238, 308);
-  ctx.strokeStyle = "rgba(16,76,108,0.30)"; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.arc(0, 0, 54, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = "rgba(16,76,108,0.26)";
+  ctx.font = "700 27px 'Cinzel', serif";
+  ctx.fillStyle = "rgba(16,76,108,0.22)";
+  ctx.fillText("MIDNIGHT MOUNTAIN CLUB", 768, 622);
+  ctx.font = "700 22px 'Cinzel', serif";
+  ctx.fillStyle = "rgba(161,31,54,0.20)";
+  ctx.fillText("CALL IT · CARVE IT", 768, 592);
+  // The club crest: peaks and a star inside a ring, small, on the
+  // quiet ice between the plan panel and the hog line.
+  ctx.translate(604, 196);
+  ctx.strokeStyle = "rgba(16,76,108,0.32)"; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(16,76,108,0.28)";
   ctx.beginPath();
-  ctx.moveTo(-36, 24); ctx.lineTo(-14, -22); ctx.lineTo(-2, -4);
-  ctx.lineTo(12, -30); ctx.lineTo(36, 24); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-24, 16); ctx.lineTo(-9, -15); ctx.lineTo(-1, -3);
+  ctx.lineTo(8, -20); ctx.lineTo(24, 16); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.55)";
   ctx.beginPath();
-  ctx.moveTo(-20, -10); ctx.lineTo(-14, -22); ctx.lineTo(-8, -10); ctx.lineTo(-14, -14);
+  ctx.moveTo(-13, -7); ctx.lineTo(-9, -15); ctx.lineTo(-5, -7); ctx.lineTo(-9, -10);
   ctx.closePath(); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(6, -18); ctx.lineTo(12, -30); ctx.lineTo(18, -18); ctx.lineTo(12, -22);
+  ctx.moveTo(4, -12); ctx.lineTo(8, -20); ctx.lineTo(12, -12); ctx.lineTo(8, -15);
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = "rgba(224,165,28,0.6)";
-  ctx.beginPath(); ctx.arc(26, -26, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(17, -17, 3.6, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -434,7 +438,7 @@ function paintHouseAndLines(ctx) {
   ctx.fillStyle = "rgba(18,60,94,0.85)";
   // Hog label sits well above the centre line, clear of the sweepers
   // and brush trail that cross the line at centre height.
-  ctx.save(); ctx.translate(SHEET.hogX - 11, centreY - 150); ctx.rotate(-Math.PI / 2);
+  ctx.save(); ctx.translate(SHEET.hogX - 11, centreY - 105); ctx.rotate(-Math.PI / 2);
   ctx.fillText("HOG LINE", 0, 0); ctx.restore();
   ctx.save(); ctx.translate(SHEET.backX + 18, centreY); ctx.rotate(-Math.PI / 2);
   ctx.fillText("BACK LINE", 0, 0); ctx.restore();
@@ -492,13 +496,18 @@ export function drawFreeGuardZone(ctx, pulse) {
   ctx.setLineDash([7, 6]);
   ctx.strokeRect(x0, SHEET.top + 4, x1 - x0, SHEET.bottom - SHEET.top - 8);
   ctx.setLineDash([]);
-  ctx.font = "700 18px 'Barlow Condensed', sans-serif";
+  // One big label low in the zone: it stays inside the house-camera
+  // frame, clear of the called-ring pill above the house, and reads
+  // in a 256px contact-sheet cell.
+  ctx.font = "700 30px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  const text = "FREE-GUARD ZONE — GUARDS PROTECTED (FIVE-ROCK RULE)";
-  const w = ctx.measureText(text).width + 24;
-  ctx.fillStyle = "rgba(66,42,6,0.9)";
-  ctx.beginPath(); ctx.roundRect((x0 + x1) / 2 - w / 2, SHEET.top + 12, w, 28, 7); ctx.fill();
+  const text = "FREE-GUARD ZONE · PROTECTED";
+  const w = ctx.measureText(text).width + 32;
+  const cx = (x0 + x1) / 2, pillY = SHEET.bottom - 128;
+  ctx.fillStyle = "rgba(66,42,6,0.94)";
+  ctx.beginPath(); ctx.roundRect(cx - w / 2, pillY, w, 46, 10); ctx.fill();
+  ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = "#ffd968";
-  ctx.fillText(text, (x0 + x1) / 2, SHEET.top + 27);
+  ctx.fillText(text, cx, pillY + 24);
   ctx.restore();
 }
