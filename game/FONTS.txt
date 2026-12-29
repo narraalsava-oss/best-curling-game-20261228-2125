@@ -1,0 +1,10 @@
+Vendored fonts (loaded locally, no network at runtime):
+
+- Cinzel 700 (cinzel-700.woff2) — display face for titles and banners.
+  Source: Google Fonts (family Cinzel, version 26 latin subset).
+  Licence: SIL Open Font License 1.1.
+- Barlow Condensed 500 / 600 / 700 (barlow-condensed-*.woff2) — HUD and
+  labels. Source: Google Fonts (family Barlow Condensed, version 13
+  latin subset). Licence: SIL Open Font License 1.1.
+
+All artwork is procedural, drawn by the game's own code. No libraries.
