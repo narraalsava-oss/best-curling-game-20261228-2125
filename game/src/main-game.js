@@ -11,7 +11,8 @@ import { chooseRivalThrow } from "./rival-skip-ai.js";
 import { newSweepState, updateSweep, resetSweep } from "./sweep-control.js";
 import { buildSheetTexture, drawFreeGuardZone } from "./ice-sheet-render.js";
 import { drawStone, drawBrushTrail, drawSweepers, drawSkipBroom,
-         drawCalledRing, drawIceSpray, drawReleaseMarker } from "./stone-art.js";
+         drawCalledRing, drawIceSpray, drawReleaseMarker, drawMeasure,
+         measureSummary } from "./stone-art.js";
 import { drawTopBar, drawBottomBar, drawBanner, drawScoreboard } from "./scoreboard-hud.js";
 import { drawPlanPanels } from "./plan-panels.js";
 import { bindInput } from "./input-controls.js";
@@ -25,7 +26,7 @@ const game = {
   match: newMatch(0),
   phase: "aim",               // aim | ai-think | sliding | settle | board | match-end
   phaseTime: 0, time: 0, speed: 1, paused: false, showBoard: false,
-  aimY: SHEET.centreY - 58, weight: 56, spin: 1, callId: "draw",
+  aimY: SHEET.centreY - 72, weight: 54, spin: 1, callId: "draw",
   shotTeam: "crimson", shotNo: 1, liveStone: null,
   callSnapshot: null, guardsBefore: [], trail: [], spray: [],
   sweep: newSweepState(), banner: null, bannerTime: 0,
@@ -39,8 +40,10 @@ const game = {
 };
 const CAMERAS = {
   sheet: { mode: "sheet", cx: 640, cy: 392, zoom: 1 },
-  house: { mode: "house", cx: 960, cy: 392, zoom: 1.55 },
-  impact: { mode: "impact", cx: 985, cy: 392, zoom: 1.9 },
+  // House cam fills the frame with the house; impact cam is a true
+  // close-up on the hit, the spray and the measure.
+  house: { mode: "house", cx: 940, cy: 392, zoom: 1.7 },
+  impact: { mode: "impact", cx: 1028, cy: 322, zoom: 2.2 },
 };
 let input = null;
 
@@ -168,9 +171,9 @@ function aiSweepKeys(stone) {
   const keys = { left: false, right: false, hard: false };
   if (!stone || stone.x < SHEET.hogX - 120) return keys;
   const speed = Math.hypot(stone.vx, stone.vy);
-  if (Math.abs(stone.y - SHEET.centreY) > 52 && speed < 230) {
+  if (Math.abs(stone.y - SHEET.centreY) > 72 && speed < 230) {
     if (stone.y > SHEET.centreY) keys.left = true; else keys.right = true;
-  } else if (speed < 130 && stone.x < SHEET.teeX - 90) keys.hard = true;
+  } else if (speed < 130 && stone.x < SHEET.teeX - 120) keys.hard = true;
   return keys;
 }
 
@@ -200,7 +203,7 @@ function update(dt) {
         for (let j = 0; j < n; j++) {
           const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * e.power * 0.55;
           game.spray.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-                            r: 1 + Math.random() * 2.6, life: 0.55 + Math.random() * 0.5 });
+                            r: 1.6 + Math.random() * 3.6, life: 0.55 + Math.random() * 0.5 });
         }
       }
     }
@@ -239,25 +242,25 @@ function drawDottedPath(path, ghostStone, label) {
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (const [width, style] of [
-    [10, "rgba(40,24,4,0.40)"],
-    [6.5, "rgba(255,207,80,0.98)"],
+    [13, "rgba(40,24,4,0.45)"],
+    [8.5, "rgba(255,207,80,0.98)"],
   ]) {
     ctx.strokeStyle = style; ctx.lineWidth = width;
-    ctx.setLineDash([2.5, 13]);
+    ctx.setLineDash([3, 16]);
     ctx.beginPath();
     path.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
     ctx.stroke();
   }
   ctx.setLineDash([]);
   if (ghostStone && !ghostStone.removed) {
-    ctx.strokeStyle = "rgba(40,24,4,0.7)"; ctx.lineWidth = 7;
-    ctx.setLineDash([11, 8]);
-    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 37, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#ffcf50"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 37, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(40,24,4,0.7)"; ctx.lineWidth = 8;
+    ctx.setLineDash([13, 9]);
+    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 46, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#ffcf50"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(ghostStone.x, ghostStone.y, 46, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     drawStone(ctx, { ...ghostStone, angle: 0.6 },
-              { ghost: true, scale: 1.45, label, labelSide: "left" });
+              { ghost: true, scale: 1.3, label, labelSide: "left" });
   }
   ctx.restore();
 }
@@ -300,16 +303,20 @@ function drawWorld() {
   if (guardsProtected(match.thrownThisEnd) && game.phase !== "match-end") {
     drawFreeGuardZone(ctx, 0.5 + 0.5 * Math.sin(game.time * 2.4));
   }
-  const showCall = game.shotTeam === "crimson" && ["aim", "sliding"].includes(game.phase);
-  if (showCall) drawCalledRing(ctx, currentTarget(), game.time, false,
-                               game.camera.mode !== "impact");
+  const showCall = game.shotTeam === "crimson" && ["aim", "sliding"].includes(game.phase)
+    && game.camera.mode !== "impact";
+  if (showCall) drawCalledRing(ctx, currentTarget(), game.time, false);
   drawReleaseMarker(ctx);
-  drawBrushTrail(ctx, game.trail, game.sweep.heat);
+  // Impact cam is the clean hit view: no trail band across the house.
+  if (game.camera.mode !== "impact") drawBrushTrail(ctx, game.trail, game.sweep.heat);
   // Impact cam is the clean hit view: trail, spray and banner only,
   // no prediction ghost doubling the shooter.
   if (game.phase === "sliding" && game.camera.mode !== "impact") drawLivePrediction();
-  if (game.phase === "aim") { drawSkipBroom(ctx, game.aimY, "crimson"); drawPreview(); }
-  if (game.phase === "ai-think") drawSkipBroom(ctx, game.aimY, "gold");
+  if (game.phase === "aim") {
+    drawSkipBroom(ctx, game.aimY, "crimson", game.camera.mode === "sheet");
+    drawPreview();
+  }
+  if (game.phase === "ai-think") drawSkipBroom(ctx, game.aimY, "gold", game.camera.mode === "sheet");
   // The next stone waiting in the hack, handle set for the called turn.
   if (game.phase === "aim" || game.phase === "ai-think") {
     drawStone(ctx, { team: game.shotTeam, x: SHEET.hackX, y: SHEET.centreY,
@@ -318,14 +325,18 @@ function drawWorld() {
   // Sweepers first, stones over them: the delivered stone stays the
   // hero of the frame, brushes working at its front edge.
   if (game.phase === "sliding" && game.liveStone && !game.liveStone.removed
+      && game.camera.mode !== "impact"
       && Math.hypot(game.liveStone.vx, game.liveStone.vy) > 12) {
-    drawSweepers(ctx, game.liveStone, game.sweep, game.time,
-                 game.camera.mode !== "impact");
+    drawSweepers(ctx, game.liveStone, game.sweep, game.time);
   }
   const sorted = [...match.stones].filter((s) => !s.removed)
     .sort((a, b) => a.y - b.y);
   for (const stone of sorted) drawStone(ctx, stone);
   drawIceSpray(ctx, game.spray);
+  // The measure argues shot stone in the impact close-up (caliper
+  // lines here, verdict in the bottom bar) and at rest (full pill).
+  if (game.camera.mode === "impact") drawMeasure(ctx, match.stones, false);
+  else if (game.phase === "settle") drawMeasure(ctx, match.stones);
 }
 
 function render() {
@@ -353,7 +364,7 @@ function render() {
     // Camera tag, so the crop reads as a deliberate in-game camera.
     ctx.font = "700 23px 'Barlow Condensed', sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    const tag = cam.mode === "house" ? "HOUSE CAM ×1.6" : "IMPACT CAM ×1.9";
+    const tag = cam.mode === "house" ? "HOUSE CAM ×1.7" : "IMPACT CAM ×2.2";
     const tw = ctx.measureText(tag).width + 28;
     // House cam tags top-left; impact cam tags bottom-left so the
     // consequence banner owns the top of its frame.
@@ -369,6 +380,7 @@ function render() {
              focus);
   drawBottomBar(ctx, { callId: game.callId, weight: game.weight, spin: game.spin,
                        sweep: game.sweep, tally: match.tally,
+                       measure: cam.mode === "impact" ? measureSummary(match.stones) : "",
                        message: game.message, phaseKind: game.phase },
                 cam.mode === "house" ? "call" : cam.mode === "impact" ? "impact" : "sheet");
   drawBanner(ctx, game.banner, focus);
@@ -387,8 +399,8 @@ window.addEventListener("resize", resize);
 
 function restartMatch(rivalIndex = game.match.rivalIndex) {
   game.match = newMatch(rivalIndex);
-  game.callId = "draw"; game.weight = 56; game.spin = 1;
-  game.aimY = SHEET.centreY - 58;
+  game.callId = "draw"; game.weight = 54; game.spin = 1;
+  game.aimY = SHEET.centreY - 72;
   game.banner = null; game.showBoard = false; game.resultLine = ""; game.boardHint = "";
   game.callHistory = []; game.hardSweepTime = 0;
   beginTurn();
@@ -396,7 +408,7 @@ function restartMatch(rivalIndex = game.match.rivalIndex) {
 
 const actions = {
   aim(point) {
-    if (game.phase === "aim") game.aimY = clamp(point.y, SHEET.centreY - 270, SHEET.centreY + 270);
+    if (game.phase === "aim") game.aimY = clamp(point.y, SHEET.centreY - 300, SHEET.centreY + 300);
   },
   adjustWeight(delta) {
     if (game.phase === "aim") game.weight = clamp(game.weight + delta, 30, 100);
@@ -474,26 +486,26 @@ function setupScene(name) {
   if (name === "cover") {
     sceneBase({ end: 3, score: { crimson: 4, gold: 2 }, hammer: "crimson",
                 thrown: 11, rivalIndex: 1, tally: { MADE: 3, CLOSE: 2, MISSED: 1 } });
-    placeStone("gold", 1076, 350, 0.9);        // gold counter near the button
-    placeStone("crimson", 998, 448, 2.1);      // crimson in the four-foot
-    placeStone("gold", 1100, 452, 1.4);
-    placeStone("crimson", 1016, 348, 0.2);
-    placeStone("crimson", 860, 318, 1.1);      // guard above the centre line
-    placeStone("gold", 890, 500, 2.6);         // corner guard
-    placeStone("gold", 956, 296, 0.7);
-    placeStone("crimson", 1146, 344, 1.9);
-    placeStone("gold", 812, 292, 1.6);         // gold guard, wide of centre
-    placeStone("gold", 985, 508, 0.4);         // gold on the house edge
+    placeStone("gold", 1052, 338, 0.9);        // gold counter near the button
+    placeStone("crimson", 968, 462, 2.1);      // crimson in the four-foot
+    placeStone("gold", 1108, 468, 1.4);
+    placeStone("crimson", 958, 330, 0.2);
+    placeStone("crimson", 792, 300, 1.1);      // guard above the centre line
+    placeStone("gold", 828, 522, 2.6);         // corner guard
+    placeStone("gold", 918, 272, 0.7);
+    placeStone("crimson", 1150, 330, 1.9);
+    placeStone("gold", 748, 262, 1.6);         // gold guard, wide of centre
+    placeStone("gold", 940, 548, 0.4);         // gold on the house edge
     game.shotTeam = "crimson"; game.shotNo = 6;
-    game.callId = "draw"; game.weight = 56; game.spin = -1; game.phase = "sliding";
+    game.callId = "draw"; game.weight = 54; game.spin = -1; game.phase = "sliding";
     // The carve, frozen mid-sheet: aim low and sweep right so the stone
     // dives below the centre line, then sweep left to bend it back up
     // across the line toward the called ring. The two-tone brush trail
     // is a clear S, the sweepers run beside the stone at ~62% of its
     // journey, and the no-sweep prediction bends onto the four-foot.
-    scriptedSlide("crimson", SHEET.centreY + 90, 56, -1,
+    scriptedSlide("crimson", SHEET.centreY + 110, 54, -1,
       (t) => t < 0.75 ? { carve: 1, hard: 0 } : t < 1.9 ? { carve: -1, hard: 0 } : { carve: 1, hard: 0 },
-      (stone) => stone.x > 690);
+      (stone) => stone.x > 648);
     game.sweep = { carve: -1, hard: 0, heat: 0.72, active: true, label: "CARVING LEFT" };
     game.message = "carve it onto the ring!";
     game.camera = { ...CAMERAS.sheet };
@@ -501,53 +513,53 @@ function setupScene(name) {
   } else if (name === "call") {
     sceneBase({ end: 2, score: { crimson: 1, gold: 2 }, hammer: "gold",
                 thrown: 4, rivalIndex: 1, tally: { MADE: 1, CLOSE: 1, MISSED: 0 } });
-    placeStone("gold", 1086, 438, 0.8);        // gold counter, low in the house
-    placeStone("crimson", 872, 392, 1.2);      // protected centre guard
-    placeStone("gold", 812, 262, 2.2);         // wide guard, clear of the call pill
-    placeStone("crimson", 1002, 452, 0.3);
-    placeStone("gold", 908, 498, 1.7);         // corner guard
+    placeStone("gold", 1100, 462, 0.8);        // gold counter, low in the house
+    placeStone("crimson", 742, 392, 1.2);      // protected centre guard
+    placeStone("gold", 700, 240, 2.2);         // wide guard
+    placeStone("crimson", 1000, 478, 0.3);
+    placeStone("gold", 830, 520, 1.7);         // corner guard
     game.shotTeam = "crimson"; game.shotNo = 3;
-    game.callId = "draw"; game.weight = 58; game.spin = 1;
+    game.callId = "draw"; game.weight = 56; game.spin = 1;
     // Aim high with in-turn: the thick dotted called path hooks back
     // down and the ghost stone rests top of the house, inside the ring.
     // House camera crops the empty left ice away: guard, ghost stop,
     // called ring and free-guard label all read at cell scale.
-    game.aimY = SHEET.centreY - 110; game.phase = "aim";
+    game.aimY = SHEET.centreY - 132; game.phase = "aim";
     game.message = "SPACE / click to throw";
     game.camera = { ...CAMERAS.house };
     game.callHistory = ["MADE", "CLOSE"];
   } else if (name === "takeout") {
     sceneBase({ end: 4, score: { crimson: 5, gold: 4 }, hammer: "crimson",
                 thrown: 13, rivalIndex: 2, tally: { MADE: 3, CLOSE: 2, MISSED: 1 } });
-    const counter = placeStone("gold", 1046, 352, 0.6); // the counter being removed
-    placeStone("crimson", 1002, 448, 1.8);
-    placeStone("gold", 1138, 452, 2.4);
-    placeStone("crimson", 872, 392, 1.0);      // centre guard to roll behind
-    placeStone("gold", 896, 512, 0.5);
-    placeStone("crimson", 940, 282, 2.9);
+    const counter = placeStone("gold", 1052, 338, 0.6); // the counter being removed
+    placeStone("crimson", 970, 470, 1.8);
+    placeStone("gold", 1152, 478, 2.4);
+    placeStone("crimson", 742, 392, 1.0);      // centre guard to roll behind
+    placeStone("gold", 830, 540, 0.5);
+    placeStone("crimson", 876, 204, 2.9);
     game.shotTeam = "crimson"; game.shotNo = 7;
     game.callId = "hit"; game.weight = 82; game.spin = 1; game.phase = "sliding";
     game.callSnapshot = { callId: "hit",
-      target: { x: counter.x, y: counter.y, r: 46, label: "REMOVE + ROLL", stoneId: counter.id },
+      target: { x: counter.x, y: counter.y, r: 64, label: "REMOVE + ROLL", stoneId: counter.id },
       before: [] };
     // Hard sweep the whole way in: the polished lane buys the extra
     // metres the banner credits, and holds the line straight.
-    const { events } = scriptedSlide("crimson", SHEET.centreY - 46, 82, 1,
+    const { events } = scriptedSlide("crimson", SHEET.centreY - 88, 82, 1,
       () => ({ carve: 0, hard: 1 }),
-      (stone, ev) => ev.length > 0 && stone.x > 985);
-    // More steps so the gold counter is visibly leaving the house
-    // while the shooter rolls toward the guard.
-    for (let i = 0; i < 80; i++) stepStones(game.match.stones, 1 / 240, game.liveStone.id,
+      (stone, ev) => ev.length > 0);
+    // A few more steps so the gold counter is visibly leaving the
+    // house while the shooter rolls up off the hit.
+    for (let i = 0; i < 40; i++) stepStones(game.match.stones, 1 / 240, game.liveStone.id,
                                             { carve: 0, hard: 0 }, events);
-    const hit = events[events.length - 1] || { x: 1044, y: 384, power: 300 };
+    const hit = events[events.length - 1] || { x: 1030, y: 368, power: 300 };
     let seed = 4242;
     const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 95; i++) {
       const a = rand() * Math.PI * 2, v = 26 + rand() * 170;
-      const spread = 10 + rand() * 34;
+      const spread = 10 + rand() * 40;
       game.spray.push({ x: hit.x + Math.cos(a) * spread, y: hit.y + Math.sin(a) * spread,
                         vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-                        r: 1.6 + rand() * 3.4, life: 0.55 + rand() * 0.5 });
+                        r: 1.4 + rand() * 3.2, life: 0.55 + rand() * 0.5 });
     }
     game.sweep = { carve: 0, hard: 1, heat: 0.5, active: true, label: "HARD SWEEP — HOLD IT STRAIGHT" };
     game.hardSweepTime = 2.2;

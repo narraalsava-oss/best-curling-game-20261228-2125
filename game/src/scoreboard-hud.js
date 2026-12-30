@@ -98,8 +98,8 @@ export function drawBottomBar(ctx, view, mode = "sheet") {
     const dx = 812, dw = 438;
     text(ctx, `WEIGHT ${Math.round(weight)} · ${weightBandName(weight)}`,
          dx + dw / 2, 694, 40, INK, "center", 700);
-    const bands = [["GUARD", 34, 50, "#3f7f9e"], ["DRAW", 50, 63, "#2e9e6b"],
-                   ["BACK", 63, 76, "#c98a2d"], ["TAKEOUT", 76, 100, "#c1273f"]];
+    const bands = [["GUARD", 30, 47, "#3f7f9e"], ["DRAW", 47, 61, "#2e9e6b"],
+                   ["BACK", 61, 74, "#c98a2d"], ["TAKEOUT", 74, 100, "#c1273f"]];
     for (const [name, lo, hi, colour] of bands) {
       const bx = dx + (lo - 30) / 72 * dw, bw = (hi - lo) / 72 * dw;
       ctx.fillStyle = colour;
@@ -124,8 +124,8 @@ export function drawBottomBar(ctx, view, mode = "sheet") {
          640, 726, 42, INK, "center", 700);
     text(ctx, sweep.hard ? "HARD SWEEP ▲▲" : sweep.active ? sweep.label : "SWEEP READY",
          1236, 726, 34, GOLD, "right", 700);
-    text(ctx, "COUNTER OUT → SHOOTER ROLLS BEHIND THE GUARD",
-         640, 768, 27, DIM, "center", 700);
+    text(ctx, view.measure || "COUNTER OUT → SHOOTER ROLLS BEHIND THE GUARD",
+         640, 768, 30, view.measure ? GOLD : DIM, "center", 700);
     return;
   }
   panel(ctx, 14, 716, VIEW.w - 28, 76);
@@ -142,8 +142,8 @@ export function drawBottomBar(ctx, view, mode = "sheet") {
   // Weight dial with named bands.
   const dx = 640, dw = 292;
   text(ctx, `WEIGHT ${Math.round(weight)} · ${weightBandName(weight)}`, dx + dw / 2, 730, 20, INK, "center", 700);
-  const bands = [["GUARD", 34, 50, "#3f7f9e"], ["DRAW", 50, 63, "#2e9e6b"],
-                 ["BACK", 63, 76, "#c98a2d"], ["TAKEOUT", 76, 100, "#c1273f"]];
+  const bands = [["GUARD", 30, 47, "#3f7f9e"], ["DRAW", 47, 61, "#2e9e6b"],
+                 ["BACK", 61, 74, "#c98a2d"], ["TAKEOUT", 74, 100, "#c1273f"]];
   for (const [name, lo, hi, colour] of bands) {
     const bx = dx + (lo - 30) / 72 * dw, bw = (hi - lo) / 72 * dw;
     ctx.fillStyle = colour;
@@ -184,13 +184,13 @@ export function drawBanner(ctx, banner, focus = false) {
   if (!banner) return;
   const { title, sub, tone } = banner;
   if (focus) {
-    const w = 900;
-    panel(ctx, VIEW.w / 2 - w / 2, 84, w, sub ? 128 : 92,
+    const w = 1020;
+    panel(ctx, VIEW.w / 2 - w / 2, 80, w, sub ? 148 : 104,
           tone === "made" ? "rgb(10,64,40)" : tone === "miss" ? "rgb(74,18,28)" : "rgb(6,32,44)");
-    text(ctx, title, VIEW.w / 2, sub ? 124 : 130, 56,
+    text(ctx, title, VIEW.w / 2, sub ? 128 : 134, 68,
          tone === "made" ? "#7dffb0" : tone === "miss" ? "#ff9aa6" : GOLD,
          "center", 700, "'Cinzel'");
-    if (sub) text(ctx, sub, VIEW.w / 2, 178, 38, INK, "center", 700);
+    if (sub) text(ctx, sub, VIEW.w / 2, 192, 46, INK, "center", 700);
     return;
   }
   ctx.font = "500 19px 'Barlow Condensed', sans-serif";
@@ -213,63 +213,63 @@ export function drawScoreboard(ctx, view) {
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   const x = 36, y = 28, w = 1208, h = 744;
   panel(ctx, x, y, w, h, "rgb(7,36,50)");
-  text(ctx, "MIDNIGHT MOUNTAIN CLUB", VIEW.w / 2, y + 50, 50, GOLD, "center", 700, "'Cinzel'");
+  text(ctx, "MIDNIGHT MOUNTAIN CLUB", VIEW.w / 2, y + 48, 56, GOLD, "center", 700, "'Cinzel'");
   text(ctx, resultLine || `END ${Math.min(match.end, ENDS_IN_MATCH)} OF ${ENDS_IN_MATCH} · HAMMER ${TEAMS[match.hammer].name}`,
-       VIEW.w / 2, y + 96, 30, INK, "center", 700);
-  hammerMark(ctx, x + 84, y + 52, GOLD, 2.6);
-  hammerMark(ctx, x + w - 84, y + 52, GOLD, 2.6);
+       VIEW.w / 2, y + 94, 33, INK, "center", 700);
+  hammerMark(ctx, x + 84, y + 50, GOLD, 2.9);
+  hammerMark(ctx, x + w - 84, y + 50, GOLD, 2.9);
   // Ends table: giant numerals, bright cells, big hammer marks.
-  const tx = x + 56, ty = y + 142, colW = 126;
-  text(ctx, "END", tx + 62, ty, 26, DIM, "center", 700);
-  for (let e = 0; e < ENDS_IN_MATCH; e++) text(ctx, String(e + 1), tx + 190 + e * colW, ty, 30, INK, "center", 700);
-  text(ctx, "TOTAL", tx + 212 + ENDS_IN_MATCH * colW, ty, 26, GOLD, "center", 700);
-  const rows = [["crimson", ty + 56], ["gold", ty + 128]];
+  const tx = x + 56, ty = y + 140, colW = 126;
+  text(ctx, "END", tx + 62, ty, 28, DIM, "center", 700);
+  for (let e = 0; e < ENDS_IN_MATCH; e++) text(ctx, String(e + 1), tx + 190 + e * colW, ty, 34, INK, "center", 700);
+  text(ctx, "TOTAL", tx + 212 + ENDS_IN_MATCH * colW, ty, 28, GOLD, "center", 700);
+  const rows = [["crimson", ty + 62], ["gold", ty + 146]];
   for (const [team, ry] of rows) {
-    text(ctx, TEAMS[team].name, tx + 62, ry, 34, TEAMS[team].light, "center", 700);
+    text(ctx, TEAMS[team].name, tx + 62, ry, 38, TEAMS[team].light, "center", 700);
     for (let e = 0; e < ENDS_IN_MATCH; e++) {
       const row = match.endScores[e];
       const cx = tx + 190 + e * colW;
-      ctx.fillStyle = row && row[team] ? "rgba(255,217,104,0.20)" : "rgba(234,247,251,0.11)";
-      ctx.beginPath(); ctx.roundRect(cx - 54, ry - 32, 108, 64, 10); ctx.fill();
-      ctx.strokeStyle = "rgba(159,198,212,0.4)"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = row && row[team] ? "rgba(255,217,104,0.22)" : "rgba(234,247,251,0.11)";
+      ctx.beginPath(); ctx.roundRect(cx - 56, ry - 38, 112, 76, 11); ctx.fill();
+      ctx.strokeStyle = "rgba(159,198,212,0.45)"; ctx.lineWidth = 1.6; ctx.stroke();
       if (row) {
-        text(ctx, String(row[team]), cx - 8, ry + 2, 52, row[team] ? INK : DIM, "center", 700);
-        if (row.hammer === team) hammerMark(ctx, cx + 36, ry - 14, GOLD, 1.9);
-      } else text(ctx, "·", cx, ry, 40, DIM, "center", 700);
+        text(ctx, String(row[team]), cx - 9, ry + 3, 64, row[team] ? INK : DIM, "center", 700);
+        if (row.hammer === team) hammerMark(ctx, cx + 38, ry - 17, GOLD, 2.2);
+      } else text(ctx, "·", cx, ry, 48, DIM, "center", 700);
     }
-    text(ctx, String(match.score[team]), tx + 212 + ENDS_IN_MATCH * colW, ry + 2, 72, GOLD, "center", 700);
+    text(ctx, String(match.score[team]), tx + 212 + ENDS_IN_MATCH * colW, ry + 3, 88, GOLD, "center", 700);
   }
-  if (match.lastEndWord) text(ctx, match.lastEndWord, VIEW.w / 2, ty + 182, 32, GOLD, "center", 700);
+  if (match.lastEndWord) text(ctx, match.lastEndWord, VIEW.w / 2, ty + 204, 36, GOLD, "center", 700);
   // Call tally: three giant counters.
-  const cy = ty + 228;
-  text(ctx, "CALLED SHOTS", x + 262, cy, 30, GOLD, "center", 700);
+  const cy = ty + 252;
+  text(ctx, "CALLED SHOTS", x + 262, cy, 33, GOLD, "center", 700);
   const tallyCells = [["MADE", tally.MADE, "#7dffb0"], ["CLOSE", tally.CLOSE, GOLD], ["MISSED", tally.MISSED, "#ff9aa6"]];
   tallyCells.forEach(([name, n, colour], i) => {
     const cx = x + 112 + i * 150;
     ctx.fillStyle = "rgba(234,247,251,0.11)";
-    ctx.beginPath(); ctx.roundRect(cx - 68, cy + 22, 136, 132, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx - 68, cy + 24, 136, 140, 12); ctx.fill();
     ctx.strokeStyle = "rgba(159,198,212,0.45)"; ctx.lineWidth = 1.6; ctx.stroke();
-    text(ctx, String(n), cx, cy + 78, 84, colour, "center", 700);
-    text(ctx, name, cx, cy + 132, 27, INK, "center", 700);
+    text(ctx, String(n), cx, cy + 84, 96, colour, "center", 700);
+    text(ctx, name, cx, cy + 142, 29, INK, "center", 700);
   });
   text(ctx, "CARVE ← → · HARD HOLDS IT STRAIGHT",
-       x + 262, cy + 196, 26, DIM, "center", 700);
+       x + 262, cy + 204, 28, DIM, "center", 700);
   text(ctx, "YOUR BROOM STEERS THE STONE",
-       x + 262, cy + 238, 26, GOLD, "center", 700);
+       x + 262, cy + 244, 28, GOLD, "center", 700);
   // Rival ladder: tall rows, names readable in a small cell.
   const lx = x + 580;
-  text(ctx, "RIVAL SKIP LADDER", lx + 280, cy, 30, GOLD, "center", 700);
+  text(ctx, "RIVAL SKIP LADDER", lx + 280, cy, 33, GOLD, "center", 700);
   RIVAL_LADDER.forEach((rival, i) => {
-    const ry = cy + 52 + i * 50;
+    const ry = cy + 52 + i * 46;
     const current = i === match.rivalIndex;
     const beaten = i < match.rivalIndex;
     ctx.fillStyle = current ? "rgba(193,39,63,0.92)" : "rgba(234,247,251,0.10)";
-    ctx.beginPath(); ctx.roundRect(lx, ry - 23, 560, 46, 10); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(lx, ry - 22, 560, 44, 10); ctx.fill();
     if (current) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.stroke(); }
-    text(ctx, `${i + 1}. ${rival.name}`, lx + 22, ry + 1, 31,
+    text(ctx, `${i + 1}. ${rival.name}`, lx + 22, ry + 1, 33,
          beaten ? DIM : INK, "left", 700);
     text(ctx, beaten ? "BEATEN ✓" : current ? "PLAYING NOW" : rival.title.toUpperCase(),
-         lx + 538, ry + 1, 24, current ? GOLD : DIM, "right", 700);
+         lx + 538, ry + 1, 25, current ? GOLD : DIM, "right", 700);
   });
   text(ctx, view.boardHint || "TAB close · R restart match · beat the skip to climb the ladder",
        VIEW.w / 2, y + h - 24, 24, INK, "center", 600);
