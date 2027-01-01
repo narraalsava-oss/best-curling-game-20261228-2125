@@ -5,11 +5,11 @@
 import { SHEET, dist, inHouse, inFreeGuardZone } from "./physics-stone.js";
 
 export const CALLS = [
-  { key: "1", id: "draw",  name: "DRAW",       ring: "THE FOUR-FOOT", weight: 54 },
-  { key: "2", id: "guard", name: "GUARD",      ring: "CENTRE GUARD",  weight: 40 },
-  { key: "3", id: "hit",   name: "HIT & ROLL", ring: "THE COUNTER",   weight: 82 },
-  { key: "4", id: "freeze",name: "FREEZE",     ring: "ON THE COUNTER",weight: 56 },
-  { key: "5", id: "peel",  name: "PEEL",       ring: "THE GUARD",     weight: 86 },
+  { key: "1", id: "draw",  name: "DRAW",       ring: "THE FOUR-FOOT", weight: 56 },
+  { key: "2", id: "guard", name: "GUARD",      ring: "CENTRE GUARD",  weight: 45 },
+  { key: "3", id: "hit",   name: "HIT & ROLL", ring: "THE COUNTER",   weight: 84 },
+  { key: "4", id: "freeze",name: "FREEZE",     ring: "ON THE COUNTER",weight: 58 },
+  { key: "5", id: "peel",  name: "PEEL",       ring: "THE GUARD",     weight: 88 },
 ];
 
 export function callById(id) { return CALLS.find((c) => c.id === id) || CALLS[0]; }
@@ -24,24 +24,24 @@ function nearestOpponent(stones, team, filter) {
 // Where the skip's broom sits for this call, and how big the ring is.
 export function callTarget(callId, stones, team) {
   const tee = { x: SHEET.teeX, y: SHEET.centreY };
-  if (callId === "guard") return { x: 742, y: SHEET.centreY, r: 62, label: "CENTRE GUARD" };
+  if (callId === "guard") return { x: 872, y: SHEET.centreY, r: 44, label: "CENTRE GUARD" };
   if (callId === "hit" || callId === "freeze") {
     const counter = nearestOpponent(stones, team, inHouse);
     if (counter) {
       if (callId === "freeze") {
         // Freeze: come to rest touching the counter's near side.
         const back = Math.atan2(counter.y - SHEET.centreY, counter.x - SHEET.hackX);
-        return { x: counter.x - Math.cos(back) * 52, y: counter.y - Math.sin(back) * 52,
-                 r: 58, label: "FREEZE ON IT", stoneId: counter.id };
+        return { x: counter.x - Math.cos(back) * 33, y: counter.y - Math.sin(back) * 33,
+                 r: 40, label: "FREEZE ON IT", stoneId: counter.id };
       }
-      return { x: counter.x, y: counter.y, r: 64, label: "REMOVE + ROLL", stoneId: counter.id };
+      return { x: counter.x, y: counter.y, r: 46, label: "REMOVE + ROLL", stoneId: counter.id };
     }
   }
   if (callId === "peel") {
     const guard = nearestOpponent(stones, team, inFreeGuardZone);
-    if (guard) return { x: guard.x, y: guard.y, r: 64, label: "PEEL THE GUARD", stoneId: guard.id };
+    if (guard) return { x: guard.x, y: guard.y, r: 46, label: "PEEL THE GUARD", stoneId: guard.id };
   }
-  return { ...tee, r: 74, label: callId === "draw" ? "DRAW TO THE FOUR-FOOT" : "DRAW TO THE BUTTON" };
+  return { ...tee, r: 52, label: callId === "draw" ? "DRAW TO THE FOUR-FOOT" : "DRAW TO THE BUTTON" };
 }
 
 // Grade a rested throw against the call that was on the ice.
@@ -57,7 +57,7 @@ export function gradeCall(callId, target, thrown, stonesBefore, stonesAfter) {
   if (callId === "hit") {
     if (targetStoneGone && shooterInHouse) return grade("MADE", "counter gone, shooter stayed");
     if (targetStoneGone) return grade("CLOSE", "counter gone, shooter rolled out");
-    if (shooterInHouse && d < 132) return grade("CLOSE", "rolled in, counter survived");
+    if (shooterInHouse && d < 90) return grade("CLOSE", "rolled in, counter survived");
     return grade("MISSED", "the counter still counts");
   }
   if (callId === "peel") {
@@ -69,18 +69,18 @@ export function gradeCall(callId, target, thrown, stonesBefore, stonesAfter) {
     const counter = stonesAfter.find((s) => s.id === target.stoneId);
     if (counter && !counter.removed && !thrown.removed) {
       const gap = dist(thrown.x, thrown.y, counter.x, counter.y);
-      if (gap < 62) return grade("MADE", "frozen onto the counter");
-      if (gap < 112) return grade("CLOSE", "nearly touching");
+      if (gap < 42) return grade("MADE", "frozen onto the counter");
+      if (gap < 78) return grade("CLOSE", "nearly touching");
     }
     return grade("MISSED", "no freeze — it sits open");
   }
   if (callId === "guard") {
-    if (!thrown.removed && inFreeGuardZone(thrown) && d < 106) return grade("MADE", "guard on the centre line");
+    if (!thrown.removed && inFreeGuardZone(thrown) && d < 74) return grade("MADE", "guard on the centre line");
     if (!thrown.removed && inFreeGuardZone(thrown)) return grade("CLOSE", "a guard, off the call");
     return grade("MISSED", thrown.removed ? "through the house — no guard" : "it slid into the house");
   }
   // Draw (and the fallback call when no counter exists).
-  if (!thrown.removed && d <= 78) return grade("MADE", "on the called ring");
+  if (!thrown.removed && d <= 54) return grade("MADE", "on the called ring");
   if (!thrown.removed && inHouse(thrown)) return grade("CLOSE", "in the house, off the ring");
   void was;
   return grade("MISSED", thrown.removed ? "never reached the house" : "short of the rings");

@@ -4,12 +4,11 @@
 
 export const VIEW = { w: 1280, h: 800 };
 export const SHEET = {
-  // Cinematic compressed sheet: the ice fills the frame between slim
-  // copper boards, the house takes the right third and a stone reads
-  // at contact-sheet scale. 1px ≈ 1cm at the house (R186 ≈ 1.83m).
-  left: 56, right: 1224, top: 108, bottom: 676,
-  hackX: 148, hogX: 612, teeX: 1006, backX: 1196,
-  centreY: 392, houseR: 186, stoneR: 27,
+  // Ice surface inset inside the club floor: walkways, benches and stone
+  // racks fill the frame around the sheet, top-down floor-plan style.
+  left: 70, right: 1210, top: 128, bottom: 656,
+  hackX: 128, hogX: 688, teeX: 1032, backX: 1172,
+  centreY: 392, houseR: 122, stoneR: 17,
 };
 export const TEAMS = {
   crimson: { name: "CRIMSON", main: "#c1273f", dark: "#7e1226", light: "#ff7a86" },
@@ -23,9 +22,9 @@ export const stoneSpeed = (s) => Math.hypot(s.vx, s.vy);
 // Weight is the number players repeat: same number, same throw.
 export function weightToSpeed(weight) { return 150 + weight * 3.6; }
 export function weightBandName(weight) {
-  if (weight < 47) return "GUARD";
-  if (weight < 61) return "DRAW";
-  if (weight < 74) return "BACK";
+  if (weight < 50) return "GUARD";
+  if (weight < 63) return "DRAW";
+  if (weight < 76) return "BACK";
   return "TAKEOUT";
 }
 

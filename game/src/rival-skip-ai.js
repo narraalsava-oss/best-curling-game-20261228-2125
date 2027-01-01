@@ -18,10 +18,10 @@ export function evaluateSheet(stones, team, thrownThisEnd) {
     if (s.removed) continue;
     const d = dist(s.x, s.y, SHEET.teeX, SHEET.centreY);
     const sign = s.team === team ? 1 : -1;
-    if (inHouse(s)) value += sign * clamp(30 - d / 9, 4, 30);
+    if (inHouse(s)) value += sign * clamp(30 - d / 6, 4, 30);
     if (inFreeGuardZone(s)) {
       // A centre guard is a wall; a corner guard is a door left open.
-      const centre = 1 - Math.min(1, Math.abs(s.y - SHEET.centreY) / 260);
+      const centre = 1 - Math.min(1, Math.abs(s.y - SHEET.centreY) / 190);
       value += sign * (5 + 13 * centre) * (guardsProtected(thrownThisEnd) ? 1.25 : 0.8);
     }
   }
@@ -47,24 +47,24 @@ function candidatePlans(match, team) {
     }
   };
   // Draws to the button and the four-foot, both turns.
-  for (const dy of [-92, -46, 0, 46, 92]) add("draw", SHEET.centreY + dy, [52, 54, 56, 58], 0);
+  for (const dy of [-64, -32, 0, 32, 64]) add("draw", SHEET.centreY + dy, [54, 56, 58, 60], 0);
   // Guards: centre without hammer early, corners with hammer (play for two).
-  if (early && !hasHammer) for (const dy of [-36, 0, 36]) add("centre guard", SHEET.centreY + dy, [38, 40, 42], 7);
-  if (early && hasHammer) for (const dy of [-172, -136, 136, 172]) add("corner guard", SHEET.centreY + dy, [38, 40, 42], 7);
+  if (early && !hasHammer) for (const dy of [-26, 0, 26]) add("centre guard", SHEET.centreY + dy, [43, 45, 47], 7);
+  if (early && hasHammer) for (const dy of [-150, -118, 118, 150]) add("corner guard", SHEET.centreY + dy, [43, 45, 47], 7);
   // Come around a guard: draw weight aimed wide of the house centre.
-  for (const dy of [-168, -130, 130, 168]) add("come-around", SHEET.centreY + dy, [53, 55, 57], 2);
+  for (const dy of [-120, -92, 92, 120]) add("come-around", SHEET.centreY + dy, [55, 57, 59], 2);
   // Takeouts and peels on whatever is standing.
   for (const s of foeCounters) {
-    add("takeout", s.y, [78, 84, 90], late ? 5 : 1);
-    add("hit & roll", s.y + (s.y < SHEET.centreY ? -34 : 34), [72, 77], 3);
-    add("freeze", s.y, [55, 57, 59], 2);
+    add("takeout", s.y, [80, 86, 92], late ? 5 : 1);
+    add("hit & roll", s.y + (s.y < SHEET.centreY ? -24 : 24), [74, 79], 3);
+    add("freeze", s.y, [57, 59, 61], 2);
   }
   for (const s of match.stones.filter((x) => !x.removed && x.team !== team && inFreeGuardZone(x))) {
-    if (!guardsProtected(match.thrownThisEnd)) add("peel", s.y, [82, 88], 4);
+    if (!guardsProtected(match.thrownThisEnd)) add("peel", s.y, [84, 90], 4);
   }
   // With hammer late and nothing to beat, a blank keeps hammer: throw through.
   if (hasHammer && late && ownCounters.length === 0 && foeCounters.length === 0) {
-    add("blank it", SHEET.centreY, [94], 9);
+    add("blank it", SHEET.centreY, [96], 9);
   }
   return plans;
 }
